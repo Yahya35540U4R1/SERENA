@@ -46,3 +46,12 @@ CREATE TABLE menu_categories (
     FOREIGN KEY (menu_id) REFERENCES menus(id),
     FOREIGN KEY (categorie_id) REFERENCES categories(id)
 );
+
+-- Produits précis autorisés dans chaque menu
+CREATE TABLE menu_produits (
+    menu_id INT NOT NULL,
+    produit_id INT NOT NULL,
+    PRIMARY KEY (menu_id, produit_id),
+    FOREIGN KEY (menu_id) REFERENCES menus(id) ON DELETE CASCADE,
+    FOREIGN KEY (produit_id) REFERENCES produits(id) ON DELETE CASCADE
+);

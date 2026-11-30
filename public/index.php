@@ -25,12 +25,6 @@
             </div>
 
             <div class="card">
-                <h3>Menus</h3>
-                <p>Gérer les menus du restaurant</p>
-                <a href="menus.php">Accéder</a>
-            </div>
-
-            <div class="card">
                 <h3>Statistiques</h3>
                 <p>Consulter les statistiques</p>
                 <a href="statistiques.php">Accéder</a>
