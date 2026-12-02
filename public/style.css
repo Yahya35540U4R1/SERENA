@@ -286,9 +286,88 @@ main h2 {
     margin-top: 24px;
 }
 
+.account-main {
+    display: flex;
+    justify-content: center;
+    padding-top: 60px;
+}
+
+.account-card {
+    width: min(100%, 440px);
+    padding: 32px;
+    border-radius: 10px;
+    background: white;
+    box-shadow: 0 2px 12px #00000018;
+}
+
+.account-card h2 {
+    margin-bottom: 12px;
+    color: #174c45;
+}
+
+.account-description,
+.account-welcome {
+    margin-bottom: 22px;
+    color: #555;
+}
+
+.account-form {
+    display: grid;
+    gap: 10px;
+}
+
+.account-form label {
+    margin-top: 8px;
+    font-weight: bold;
+}
+
+.account-form input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5d1;
+    border-radius: 5px;
+    font: inherit;
+}
+
+.account-form button,
+.account-link {
+    display: inline-block;
+    justify-self: start;
+    margin-top: 12px;
+    border: 0;
+    border-radius: 5px;
+    padding: 11px 18px;
+    background: #174c45;
+    color: white;
+    cursor: pointer;
+    font: inherit;
+    text-decoration: none;
+}
+
+.account-form button:hover,
+.account-link:hover {
+    background: #119466;
+}
+
+.account-form .account-secondary-button {
+    background: #66736e;
+}
+
+.account-form .account-secondary-button:hover {
+    background: #4c5752;
+}
+
 @media (max-width: 600px) {
     main {
         padding: 20px;
+    }
+
+    .account-main {
+        padding: 30px 20px;
+    }
+
+    .account-card {
+        padding: 24px;
     }
 
     .product-form {

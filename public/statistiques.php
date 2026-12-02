@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../src/auth.php';
+verifierAuthentification();
 require_once __DIR__ . '/../src/config/database.php';
 
 // 1. Statistiques générales
@@ -74,7 +76,7 @@ $prixMenus = array_map('floatval', array_column($menus, 'prix'));
 
     <title>Serena - Statistiques</title>
 
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=13">
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../src/auth.php';
+verifierAuthentification();
 require_once __DIR__ . '/../src/config/database.php';
 
 function supprimerElement(PDO $pdo, int $id, bool $menu = false): bool
@@ -309,7 +311,7 @@ $prixMenu = is_scalar($_POST['prix_menu'] ?? null)
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Serena - Produits et menus</title>
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="style.css?v=13">
 </head>
 
 <body>
