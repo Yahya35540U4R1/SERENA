@@ -2,7 +2,6 @@
 require_once __DIR__ . '/../src/auth.php';
 verifierAuthentification();
 require_once __DIR__ . '/../src/config/database.php';
-
 function supprimerElement(PDO $pdo, int $id, bool $menu = false): bool
 {
     if ($menu) {
@@ -39,10 +38,53 @@ $e = static fn($valeur): string => htmlspecialchars(
     'UTF-8'
 );
 
+function afficherTriPrix(string $ordre): void
+{
+    ?>
+    <span class="price-sort">
+        Prix
+        <form method="get" class="sort-arrows">
+            <button type="submit" name="ordre" value="asc"
+                aria-label="Trier par prix croissant" title="Prix croissant"
+                class="<?= $ordre === 'asc' ? 'active' : '' ?>">↑</button>
+            <button type="submit" name="ordre" value="desc"
+                aria-label="Trier par prix décroissant" title="Prix décroissant"
+                class="<?= $ordre === 'desc' ? 'active' : '' ?>">↓</button>
+        </form>
+    </span>
+    <?php
+}
+
+function afficherActions(string $type, array $element, string $ordre, callable $e): void
+{
+    $estMenu = $type === 'menu';
+    $nom = $estMenu ? 'menu' : 'produit';
+    $ancre = $estMenu ? 'menus' : 'produits';
+    $id = (int) $element['id'];
+    ?>
+    <div class="menu-actions">
+        <a class="edit-button"
+            href="produits.php?ordre=<?= urlencode($ordre) ?>&amp;modifier_<?= $nom ?>=<?= $id ?>#<?= $ancre ?>">
+            Modifier
+        </a>
+        <form method="post" onsubmit="return confirm('Supprimer ce <?= $nom ?> ?');">
+            <input type="hidden" name="action" value="supprimer_<?= $nom ?>">
+            <input type="hidden" name="<?= $nom ?>_id" value="<?= $id ?>">
+            <button type="submit" class="delete-button">Supprimer</button>
+        </form>
+    </div>
+    <?php
+}
+
 $ordre = ($_GET['ordre'] ?? 'asc') === 'desc' ? 'desc' : 'asc';
 $message = '';
 $erreur = '';
 $actionPostee = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
+$idProduitPourEdition = $actionPostee === 'modifier_produit'
+    ? ($_POST['produit_id'] ?? null)
+    : ($_GET['modifier_produit'] ?? null);
+$idProduitDemande = filter_var($idProduitPourEdition, FILTER_VALIDATE_INT);
+$produitEnEdition = null;
 $idMenuPourEdition = $actionPostee === 'modifier_menu'
     ? ($_POST['menu_id'] ?? null)
     : ($_GET['modifier_menu'] ?? null);
@@ -63,6 +105,25 @@ $requete = $pdo->query(
      ORDER BY categorie_id, nom'
 );
 $produitsPourMenu = $requete->fetchAll(PDO::FETCH_ASSOC);
+$produitsParCategorie = [];
+$categorieParProduit = [];
+foreach ($produitsPourMenu as $produit) {
+    $categorieId = (int) $produit['categorie_id'];
+    $produitsParCategorie[$categorieId][] = $produit;
+    $categorieParProduit[(int) $produit['id']] = $categorieId;
+}
+
+if ($idProduitDemande !== false && $idProduitDemande !== null && $idProduitDemande > 0) {
+    $requete = $pdo->prepare(
+        'SELECT id, nom, prix, categorie_id FROM produits WHERE id = ?'
+    );
+    $requete->execute([$idProduitDemande]);
+    $produitEnEdition = $requete->fetch(PDO::FETCH_ASSOC) ?: null;
+
+    if ($produitEnEdition === null && (isset($_GET['modifier_produit']) || $actionPostee === 'modifier_produit')) {
+        $erreur = 'Le produit à modifier est introuvable.';
+    }
+}
 
 if ($idMenuDemande !== false && $idMenuDemande !== null && $idMenuDemande > 0) {
     $requete = $pdo->prepare('SELECT id, nom, prix FROM menus WHERE id = ?');
@@ -101,28 +162,60 @@ $produitsMenuSelectionnesTexte = array_map('strval', $produitsMenuSelectionnes);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $actionPostee;
 
-    if ($action === 'ajouter_produit') {
+    if (in_array($action, ['ajouter_produit', 'modifier_produit'], true)) {
         $nomSaisi = $_POST['nom'] ?? '';
         $nom = is_string($nomSaisi) ? trim($nomSaisi) : '';
         $categorieId = filter_var($_POST['categorie_id'] ?? null, FILTER_VALIDATE_INT);
         $prix = $_POST['prix'] ?? '';
+        $produitId = $action === 'modifier_produit'
+            ? filter_var($_POST['produit_id'] ?? null, FILTER_VALIDATE_INT)
+            : null;
 
         if (
             $nom === '' || strlen($nom) > 150 || $categorieId === false || $categorieId < 1
             || !in_array($categorieId, $categorieIds) || !is_numeric($prix) || (float) $prix <= 0
         ) {
             $erreur = 'Veuillez saisir un nom, une catégorie et un prix valide supérieur à zéro.';
+        } elseif ($action === 'modifier_produit'
+            && ($produitId === false || $produitId < 1 || $produitEnEdition === null)) {
+            $erreur = 'Le produit à modifier est introuvable.';
         } else {
             try {
-                $requete = $pdo->prepare(
-                    'INSERT INTO produits (nom, prix, categorie_id) VALUES (?, ?, ?)'
-                );
-                $requete->execute([$nom, $prix, $categorieId]);
-                header('Location: produits.php?ordre=' . urlencode($ordre) . '&action=produit_ajoute');
+                if ($action === 'modifier_produit' && (int) $produitEnEdition['categorie_id'] !== $categorieId) {
+                    $requete = $pdo->prepare(
+                        'SELECT COUNT(*) FROM menu_produits WHERE produit_id = ?'
+                    );
+                    $requete->execute([$produitId]);
+                    if ((int) $requete->fetchColumn() > 0) {
+                        throw new DomainException(
+                            'Retire d’abord ce produit des menus avant de changer sa catégorie.'
+                        );
+                    }
+                }
+
+                if ($action === 'modifier_produit') {
+                    $requete = $pdo->prepare(
+                        'UPDATE produits SET nom = ?, prix = ?, categorie_id = ? WHERE id = ?'
+                    );
+                    $requete->execute([$nom, $prix, $categorieId, $produitId]);
+                    $actionSucces = 'produit_modifie';
+                } else {
+                    $requete = $pdo->prepare(
+                        'INSERT INTO produits (nom, prix, categorie_id) VALUES (?, ?, ?)'
+                    );
+                    $requete->execute([$nom, $prix, $categorieId]);
+                    $actionSucces = 'produit_ajoute';
+                }
+
+                header('Location: produits.php?ordre=' . urlencode($ordre) . '&action=' . $actionSucces);
                 exit;
+            } catch (DomainException $exception) {
+                $erreur = $exception->getMessage();
             } catch (PDOException $exception) {
                 error_log($exception->getMessage());
-                $erreur = 'Le produit n’a pas pu être ajouté.';
+                $erreur = $action === 'modifier_produit'
+                    ? 'Le produit n’a pas pu être modifié.'
+                    : 'Le produit n’a pas pu être ajouté.';
             }
         }
     } elseif (in_array($action, ['ajouter_menu', 'modifier_menu'], true)) {
@@ -141,20 +234,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $produitsSelectionnes = array_values(array_unique(array_filter($produitsSelectionnes, 'is_scalar')));
 
-        $produitsParCategorie = [];
-        foreach ($produitsPourMenu as $produit) {
-            $produitsParCategorie[(int) $produit['id']] = (int) $produit['categorie_id'];
-        }
-
         $composition = [];
         foreach ($produitsSelectionnes as $produitSelectionne) {
             $produitId = filter_var($produitSelectionne, FILTER_VALIDATE_INT);
-            if ($produitId === false || !isset($produitsParCategorie[$produitId])) {
+            if ($produitId === false || !isset($categorieParProduit[$produitId])) {
                 $erreur = 'Un produit sélectionné est invalide.';
                 break;
             }
 
-            $categorieId = $produitsParCategorie[$produitId];
+            $categorieId = $categorieParProduit[$produitId];
             $composition[$categorieId]['produits'][] = $produitId;
         }
 
@@ -258,6 +346,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $messages = [
     'produit_ajoute' => 'Produit ajouté avec succès.',
+    'produit_modifie' => 'Produit modifié avec succès.',
     'produit_supprime' => 'Produit supprimé avec succès.',
     'menu_ajoute' => 'Menu ajouté avec succès.',
     'menu_modifie' => 'Menu modifié avec succès.',
@@ -291,11 +380,15 @@ $requete = $pdo->query(
 );
 $menus = $requete->fetchAll(PDO::FETCH_ASSOC);
 
-$nomProduit = is_scalar($_POST['nom'] ?? null) ? (string) $_POST['nom'] : '';
+$nomProduit = is_scalar($_POST['nom'] ?? null)
+    ? (string) $_POST['nom']
+    : (string) ($produitEnEdition['nom'] ?? '');
 $categorieProduitSelectionnee = is_scalar($_POST['categorie_id'] ?? null)
     ? (string) $_POST['categorie_id']
-    : '';
-$prixProduit = is_scalar($_POST['prix'] ?? null) ? (string) $_POST['prix'] : '';
+    : (string) ($produitEnEdition['categorie_id'] ?? '');
+$prixProduit = is_scalar($_POST['prix'] ?? null)
+    ? (string) $_POST['prix']
+    : (string) ($produitEnEdition['prix'] ?? '');
 $nomMenu = is_scalar($_POST['nom_menu'] ?? null)
     ? (string) $_POST['nom_menu']
     : (string) ($menuEnEdition['nom'] ?? '');
@@ -303,7 +396,6 @@ $prixMenu = is_scalar($_POST['prix_menu'] ?? null)
     ? (string) $_POST['prix_menu']
     : (string) ($menuEnEdition['prix'] ?? '');
 ?>
-
 <!DOCTYPE html>
 <html lang="fr">
 
@@ -331,10 +423,14 @@ $prixMenu = is_scalar($_POST['prix_menu'] ?? null)
         <?php endif; ?>
 
         <section class="product-form-section">
-            <h3>Ajouter un produit</h3>
+            <h3><?= $produitEnEdition !== null ? 'Modifier le produit' : 'Ajouter un produit' ?></h3>
             <?php if (count($categories) > 0): ?>
                 <form method="post" class="product-form">
-                    <input type="hidden" name="action" value="ajouter_produit">
+                    <input type="hidden" name="action"
+                        value="<?= $produitEnEdition !== null ? 'modifier_produit' : 'ajouter_produit' ?>">
+                    <?php if ($produitEnEdition !== null): ?>
+                        <input type="hidden" name="produit_id" value="<?= (int) $produitEnEdition['id'] ?>">
+                    <?php endif; ?>
                     <label for="nom">Nom du produit</label>
                     <input id="nom" type="text" name="nom" maxlength="150" required
                         value="<?= $e($nomProduit) ?>">
@@ -353,33 +449,26 @@ $prixMenu = is_scalar($_POST['prix_menu'] ?? null)
                     <label for="prix">Prix (€)</label>
                     <input id="prix" type="number" name="prix" min="0.01" step="0.01" required
                         value="<?= $e($prixProduit) ?>">
-                    <button type="submit">Ajouter le produit</button>
+                    <button type="submit">
+                        <?= $produitEnEdition !== null ? 'Enregistrer les modifications' : 'Ajouter le produit' ?>
+                    </button>
+                    <?php if ($produitEnEdition !== null): ?>
+                        <a class="cancel-edit" href="produits.php">Annuler</a>
+                    <?php endif; ?>
                 </form>
             <?php else: ?>
                 <p>Aucune catégorie n’est disponible. Ajoutez une catégorie avant de créer un produit.</p>
             <?php endif; ?>
         </section>
 
-        <section class="management-section">
+        <section class="management-section" id="produits">
             <h3>Liste des produits</h3>
             <table class="products-table">
                 <thead>
                     <tr>
                         <th>Nom</th>
                         <th>Catégorie</th>
-                        <th>
-                            <span class="price-sort">
-                                Prix
-                                <form method="get" class="sort-arrows">
-                                    <button type="submit" name="ordre" value="asc"
-                                        aria-label="Trier par prix croissant" title="Prix croissant"
-                                        class="<?= $ordre === 'asc' ? 'active' : '' ?>">↑</button>
-                                    <button type="submit" name="ordre" value="desc"
-                                        aria-label="Trier par prix décroissant" title="Prix décroissant"
-                                        class="<?= $ordre === 'desc' ? 'active' : '' ?>">↓</button>
-                                </form>
-                            </span>
-                        </th>
+                        <th><?php afficherTriPrix($ordre); ?></th>
                         <th class="actions-heading">Action</th>
                     </tr>
                 </thead>
@@ -389,13 +478,7 @@ $prixMenu = is_scalar($_POST['prix_menu'] ?? null)
                             <td><?= $e($produit['nom']) ?></td>
                             <td><?= $e($produit['categorie']) ?></td>
                             <td><?= number_format($produit['prix'], 2, ',', ' ') ?> €</td>
-                            <td class="actions-cell">
-                                <form method="post" onsubmit="return confirm('Supprimer ce produit ?');">
-                                    <input type="hidden" name="action" value="supprimer_produit">
-                                    <input type="hidden" name="produit_id" value="<?= (int) $produit['id'] ?>">
-                                    <button type="submit" class="delete-button">Supprimer</button>
-                                </form>
-                            </td>
+                            <td class="actions-cell"><?php afficherActions('produit', $produit, $ordre, $e); ?></td>
                         </tr>
                     <?php endforeach; ?>
                     <?php if (count($produits) === 0): ?>
@@ -429,12 +512,7 @@ $prixMenu = is_scalar($_POST['prix_menu'] ?? null)
                         <legend>Produits autorisés et quantités par catégorie</legend>
                         <?php foreach ($categories as $categorie): ?>
                             <?php $categorieId = (int) $categorie['id']; ?>
-                            <?php
-                            $produitsCategorie = array_filter(
-                                $produitsPourMenu,
-                                static fn($produit): bool => (int) $produit['categorie_id'] === $categorieId
-                            );
-                            ?>
+                            <?php $produitsCategorie = $produitsParCategorie[$categorieId] ?? []; ?>
                             <?php if ($produitsCategorie !== []): ?>
                                 <div class="menu-category">
                                     <div class="menu-category-heading">
@@ -480,19 +558,7 @@ $prixMenu = is_scalar($_POST['prix_menu'] ?? null)
                     <tr>
                         <th>Nom</th>
                         <th>Composition</th>
-                        <th>
-                            <span class="price-sort">
-                                Prix
-                                <form method="get" class="sort-arrows">
-                                    <button type="submit" name="ordre" value="asc"
-                                        aria-label="Trier par prix croissant" title="Prix croissant"
-                                        class="<?= $ordre === 'asc' ? 'active' : '' ?>">↑</button>
-                                    <button type="submit" name="ordre" value="desc"
-                                        aria-label="Trier par prix décroissant" title="Prix décroissant"
-                                        class="<?= $ordre === 'desc' ? 'active' : '' ?>">↓</button>
-                                </form>
-                            </span>
-                        </th>
+                        <th><?php afficherTriPrix($ordre); ?></th>
                         <th class="actions-heading">Action</th>
                     </tr>
                 </thead>
@@ -502,19 +568,7 @@ $prixMenu = is_scalar($_POST['prix_menu'] ?? null)
                             <td><?= $e($menu['nom']) ?></td>
                             <td><?= $e($menu['composition'] ?? 'Aucune composition enregistrée') ?></td>
                             <td><?= number_format($menu['prix'], 2, ',', ' ') ?> €</td>
-                            <td class="actions-cell">
-                                <div class="menu-actions">
-                                    <a class="edit-button"
-                                        href="produits.php?ordre=<?= urlencode($ordre) ?>&amp;modifier_menu=<?= (int) $menu['id'] ?>#menus">
-                                        Modifier
-                                    </a>
-                                    <form method="post" onsubmit="return confirm('Supprimer ce menu ?');">
-                                        <input type="hidden" name="action" value="supprimer_menu">
-                                        <input type="hidden" name="menu_id" value="<?= (int) $menu['id'] ?>">
-                                        <button type="submit" class="delete-button">Supprimer</button>
-                                    </form>
-                                </div>
-                            </td>
+                            <td class="actions-cell"><?php afficherActions('menu', $menu, $ordre, $e); ?></td>
                         </tr>
                     <?php endforeach; ?>
                     <?php if (count($menus) === 0): ?>
