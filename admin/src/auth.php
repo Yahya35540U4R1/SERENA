@@ -16,7 +16,14 @@ function verifierAuthentification(): void
         exit;
     }
 }
-
+function verifierRole(string $role): void
+{
+    if (!isset($_SESSION['administrateur'])
+        || $_SESSION['administrateur']['role'] !== $role) {
+        http_response_code(403);
+        die('Accès interdit : vous n’avez pas les autorisations nécessaires.');
+    }
+}
 function jetonCsrf(): string
 {
     if (!isset($_SESSION['jeton_csrf'])) {

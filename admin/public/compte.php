@@ -1,8 +1,6 @@
 <?php
 require_once __DIR__ . '/../src/auth.php';
-
-const NOM_UTILISATEUR_ADMIN = 'admin';
-const MOT_DE_PASSE_ADMIN = 'serena123';
+require_once __DIR__ . '/../src/config/database.php';
 
 $erreur = '';
 $nomUtilisateur = '';
@@ -12,25 +10,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!verifierJetonCsrf($_POST['jeton_csrf'] ?? null)) {
         $erreur = 'Votre session a expiré. Rechargez la page et réessayez.';
-    } elseif ($action === 'connexion') {
-        $nomSaisi = $_POST['nom_utilisateur'] ?? '';
-        $nomUtilisateur = is_string($nomSaisi) ? trim($nomSaisi) : '';
-        $motDePasseSaisi = $_POST['mot_de_passe'] ?? '';
 
-        if ($nomUtilisateur === '' || !is_string($motDePasseSaisi)) {
-            $erreur = 'Saisissez votre nom d’utilisateur et votre mot de passe.';
-        } elseif (
-            hash_equals(NOM_UTILISATEUR_ADMIN, $nomUtilisateur)
-            && hash_equals(MOT_DE_PASSE_ADMIN, $motDePasseSaisi)
-        ) {
+    } elseif ($action === 'connexion') {
+    $nomSaisi = $_POST['nom_utilisateur'] ?? '';
+    $nomUtilisateur = is_string($nomSaisi) ? trim($nomSaisi) : '';
+    $motDePasseSaisi = $_POST['mot_de_passe'] ?? '';
+
+    if ($nomUtilisateur === '' || !is_string($motDePasseSaisi)) {
+        $erreur = 'Saisissez vos identifiants.';
+    } else {
+        $requete = $pdo->prepare(
+            'SELECT * FROM administrateurs WHERE nom_utilisateur = ?'
+        );
+        $requete->execute([$nomUtilisateur]);
+        $administrateur = $requete->fetch(PDO::FETCH_ASSOC);
+
+        if ($administrateur && password_verify(
+            $motDePasseSaisi,
+            $administrateur['mot_de_passe']
+        )) {
             session_regenerate_id(true);
-            $_SESSION['administrateur'] = ['nom_utilisateur' => NOM_UTILISATEUR_ADMIN];
+
+            $_SESSION['administrateur'] = [
+                'id' => $administrateur['id'],
+                'nom_utilisateur' => $administrateur['nom_utilisateur'],
+                'role' => $administrateur['role']
+            ];
+
             unset($_SESSION['jeton_csrf']);
             header('Location: index.php');
             exit;
         } else {
             $erreur = 'Nom d’utilisateur ou mot de passe incorrect.';
         }
+    }
     } elseif ($action === 'deconnexion') {
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {

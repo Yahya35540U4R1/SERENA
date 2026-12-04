@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../src/auth.php';
 verifierAuthentification();
+verifierRole('admin');
 require_once __DIR__ . '/../src/config/database.php';
 
 // 1. Statistiques générales
