@@ -1,0 +1,11 @@
+body {
+    background-color: whitesmoke;
+    color: white;
+}
+
+#commandes div {
+    background-color: purple;
+    padding: 20px;
+    margin: 20px;
+    border-radius: 10px;
+}
