@@ -1,20 +1,13 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
     <title>Cuisine</title>
-
+    <link rel="stylesheet" href="{{ url_for('static', filename='cuisine.css') }}">
+    <script src="{{ url_for('static', filename='cuisine.js') }}" defer></script>
 </head>
-<link rel="stylesheet" href="../static/cuisine.css">
 <body>
-<script>
-    function supprimer(bouton) {
-        bouton.parentElement.remove();
-    }
-</script>
     <div id="commandes">
-
         <div>
             <h2>Commande 1</h2>
             <p>2 pizzas</p>
@@ -28,8 +21,6 @@
             <p>2 eaux</p>
             <button onclick="supprimer(this)">Prêt</button>
         </div>
-
     </div>
-
 </body>
 </html>
