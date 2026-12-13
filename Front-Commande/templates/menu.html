@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Serena — {{ menu.nom }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- le petit logo de MAMP dans l'onglet du navigateur -->
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='mamp.png') }}">
+</head>
+<body class="page-menu">
+    <h1>Table {{ table }} — {{ menu.nom }} ({{ "%.2f"|format(menu.prix) }} €)</h1>
+    {% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
+
+    <!-- un seul produit par catégorie : le plat est obligatoire, le dessert et la boisson non -->
+    <form method="post">
+        {% for categorie, produits in categories.items() %}
+            <h3>{{ categorie }}</h3>
+            {% for p in produits %}
+                <label class="choix">
+                    <input type="radio" name="{{ categorie }}" value="{{ p.id }}"> {{ p.nom }}
+                </label>
+            {% endfor %}
+        {% endfor %}
+        <br><br>
+        <button>Ajouter le menu</button>
+        <a class="onglet" href="{{ url_for('accueil', table=table) }}">Annuler</a>
+    </form>
+</body>
+</html>
