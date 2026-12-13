@@ -1,0 +1,15 @@
+.venv/
+.venv-*/
+venv/
+__pycache__/
+*.pyc
+
+.DS_Store
+desktop.ini
+Thumbs.db
+__MACOSX/
+
+.vscode/
+.idea/
+
+.env

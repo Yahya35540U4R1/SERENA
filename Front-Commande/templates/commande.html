@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <!-- la page se recharge toute seule toutes les 5 secondes (pour voir le « ! ») -->
+    <meta http-equiv="refresh" content="5">
+    <title>Serena — Commande</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- le petit logo de MAMP dans l'onglet du navigateur -->
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='mamp.png') }}">
+</head>
+<body>
+    <main>
+        <h1>Tables</h1>
+        {% for numero in range(1, 7) %}
+            <a class="table {% if numero == table %}choisie{% endif %}" href="{{ url_for('accueil', table=numero) }}">{{ numero }}</a>
+        {% endfor %}
+        <hr>
+
+        {% if table %}
+            <h2>Table {{ table }}</h2>
+
+            <!-- les onglets -->
+            <a class="onglet" href="{{ url_for('accueil', table=table, onglet='menus') }}">Menus</a>
+            {% for categorie in carte.categories %}
+                <a class="onglet" href="{{ url_for('accueil', table=table, onglet=loop.index0) }}">{{ categorie.nom }}</a>
+            {% endfor %}
+
+            <!-- les plats, 4 par ligne -->
+            <div id="produits">
+                {% if onglet == "menus" %}
+                    {% for m in carte.menus %}
+                        <a class="plat" href="{{ url_for('menu', table=table, menu_id=m.id) }}">{{ m.nom }}<b>{{ "%.2f"|format(m.prix) }} €</b></a>
+                    {% endfor %}
+                {% else %}
+                    {% for p in carte.categories[onglet|int].produits %}
+                        <form method="post" action="{{ url_for('ajouter', table=table, produit_id=p.id) }}">
+                            <button class="plat">{{ p.nom }}<b>{{ "%.2f"|format(p.prix) }} €</b></button>
+                        </form>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        {% else %}
+            <h2>Choisissez une table</h2>
+        {% endif %}
+    </main>
+
+    {% if table %}
+    <aside>
+        <h3>À envoyer</h3>
+        <ul>
+            {% for ligne in panier %}
+                <li>
+                    {{ ligne.quantite }} × {{ ligne.nom }}
+                    <form class="enligne" method="post" action="{{ url_for('retirer', table=table, i=loop.index0) }}"><button>✕</button></form>
+                </li>
+            {% endfor %}
+        </ul>
+        <form method="post" action="{{ url_for('valider', table=table) }}"><button>Valider</button></form>
+
+        <h3>Commandé</h3>
+        <ul>
+            {% for ligne in commandees %}
+                <li>
+                    {% if ligne.statut == "pret" %}<span class="pret">!</span>{% endif %}
+                    {{ ligne.quantite }} × {{ ligne.nom }} — {{ "%.2f"|format(ligne.prix * ligne.quantite) }} €
+                </li>
+            {% endfor %}
+        </ul>
+
+        <h3>Total</h3>
+        <p id="total">{{ "%.2f"|format(total) }} €</p>
+        <form method="post" action="{{ url_for('payer', table=table) }}"><button>Payer</button></form>
+    </aside>
+    {% endif %}
+</body>
+</html>

@@ -1,0 +1,24 @@
+body {
+    margin: 0;
+    padding: 20px;
+    background: #c9d6de;
+    color: #2f4250;
+    font-family: Arial, sans-serif;
+}
+
+hr { border: 1px solid #2f4250; }
+
+#commandes { display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-start; }
+
+.commande {
+    width: 250px;
+    padding: 15px;
+    border-radius: 10px;
+    background: #8e3b52;
+    color: white;
+}
+
+table { width: 100%; background: white; color: #2f4250; border-collapse: collapse; }
+th, td { padding: 6px; border-bottom: 1px solid #c9d6de; text-align: left; }
+
+button { width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }

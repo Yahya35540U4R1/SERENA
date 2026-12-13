@@ -4,7 +4,7 @@
 $host = "localhost";
 $dbname = "serena";
 $username = "root";
-$password = "";
+$password = "root";
 
 try {
     $pdo = new PDO(
